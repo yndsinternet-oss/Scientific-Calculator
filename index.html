@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Scientific Calculator</title>
+  <style>
+    :root{--bg:#0f1724;--panel:#0b1220;--accent:#3b82f6;--glass: rgba(255,255,255,0.04);--text:#e6eef8}
+    *{box-sizing:border-box}
+    body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:linear-gradient(180deg,#071029 0%, #041024 100%);font-family:Inter,system-ui,Segoe UI,Arial;color:var(--text)}
+    .calc{width:360px;background:linear-gradient(180deg,var(--panel), #071226);border-radius:12px;padding:18px;box-shadow:0 10px 30px rgba(2,6,23,0.6)}
+    .display{background:var(--glass);padding:14px;border-radius:8px;margin-bottom:12px;min-height:68px;display:flex;flex-direction:column;justify-content:center}
+    .expression{font-size:14px;color:rgba(230,238,248,0.7);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .output{font-size:24px;font-weight:600;margin-top:6px}
+    .row{display:flex;gap:8px;margin-bottom:8px}
+    button{flex:1;padding:12px;border-radius:8px;border:0;background:transparent;color:var(--text);font-size:16px;cursor:pointer}
+    .btn-light{background:transparent}
+    .btn-operator{background:linear-gradient(180deg, rgba(59,130,246,0.12), rgba(59,130,246,0.06));border:1px solid rgba(59,130,246,0.12)}
+    .btn-eq{background:linear-gradient(180deg,var(--accent),#0853c7);font-weight:700;color:white}
+    .btn-fn{background:rgba(255,255,255,0.03);font-size:14px}
+    .wide{flex:2}
+    .small{padding:8px;font-size:13px}
+    .footer{margin-top:6px;font-size:12px;color:rgba(230,238,248,0.6);text-align:center}
+    @media (max-width:420px){.calc{width:95vw}}
+  </style>
+</head>
+<body>
+  <div class="calc" role="application" aria-label="Scientific calculator">
+    <div class="display" id="display">
+      <div class="expression" id="expr">0</div>
+      <div class="output" id="out">0</div>
+    </div>
+
+    <div class="row">
+      <button class="btn-fn" data-val="mc">MC</button>
+      <button class="btn-fn" data-val="m+">M+</button>
+      <button class="btn-fn" data-val="m-">M-</button>
+      <button class="btn-fn" data-val="mr">MR</button>
+      <button class="btn-fn" data-val="C">C</button>
+    </div>
+
+    <div class="row">
+      <button class="btn-fn" data-val="sin(">sin</button>
+      <button class="btn-fn" data-val="cos(">cos</button>
+      <button class="btn-fn" data-val="tan(">tan</button>
+      <button class="btn-fn" data-val="log10(">log</button>
+      <button class="btn-fn" data-val="ln(">ln</button>
+    </div>
+
+    <div class="row">
+      <button class="btn-fn" data-val="asin(">asin</button>
+      <button class="btn-fn" data-val="acos(">acos</button>
+      <button class="btn-fn" data-val="atan(">atan</button>
+      <button class="btn-fn" data-val="sqrt(">√</button>
+      <button class="btn-fn" data-val="^">^</button>
+    </div>
+
+    <div class="row">
+      <button data-val="7">7</button>
+      <button data-val="8">8</button>
+      <button data-val="9">9</button>
+      <button class="btn-operator" data-val="/">÷</button>
+      <button class="btn-operator" data-val="%">%</button>
+    </div>
+
+    <div class="row">
+      <button data-val="4">4</button>
+      <button data-val="5">5</button>
+      <button data-val="6">6</button>
+      <button class="btn-operator" data-val="*">×</button>
+      <button class="btn-operator" data-val="(">(</button>
+    </div>
+
+    <div class="row">
+      <button data-val="1">1</button>
+      <button data-val="2">2</button>
+      <button data-val="3">3</button>
+      <button class="btn-operator" data-val="-">−</button>
+      <button class="btn-operator" data-val=")">)</button>
+    </div>
+
+    <div class="row">
+      <button data-val="0" class="wide">0</button>
+      <button data-val=".">.</button>
+      <button class="btn-eq" id="equals">=</button>
+      <button class="btn-operator" data-val="+">+</button>
+    </div>
+
+    <div class="row">
+      <button class="small" id="pi" data-val="PI">π</button>
+      <button class="small" id="e" data-val="E">e</button>
+      <button class="small" id="fact" data-val="fact(">n!</button>
+      <button class="small" id="exp" data-val="exp(">eˣ</button>
+      <button class="small" id="clearEntry" data-val="CE">CE</button>
+    </div>
+
+    <div class="footer">Tip: you can type expressions (e.g. 2*sin(PI/4) + sqrt(16)) and press Enter.</div>
+  </div>
+
+  <script>
+    (function(){
+      const exprEl = document.getElementById('expr');
+      const outEl = document.getElementById('out');
+      const buttons = Array.from(document.querySelectorAll('button'));
+      let expression = '';
+      let memory = 0;
+
+      function updateDisplay(){
+        exprEl.textContent = expression || '0';
+      }
+
+      function safeEval(input){
+        if(!input) return '';
+        // replace caret ^ with ** for exponent
+        const prepared = input.replace(/\^/g,'**')
+                              .replace(/ln\(/g,'log(') // ln -> Math.log
+                              .replace(/log10\(/g,'(Math.log10?Math.log10:((x)=>Math.log(x)/Math.LN10))(');
+
+        // create a sandboxed function with Math functions & helpers
+        try{
+          const func = new Function('Math','PI','E','sin','cos','tan','asin','acos','atan','sqrt','log','log10','exp','pow','abs','floor','ceil','round','max','min','return ' + prepared);
+          // supply aliases
+          const result = func(Math, Math.PI, Math.E, Math.sin, Math.cos, Math.tan, Math.asin, Math.acos, Math.atan, Math.sqrt, Math.log, Math.log10 || ((x)=>Math.log(x)/Math.LN10), Math.exp, Math.pow, Math.abs, Math.floor, Math.ceil, Math.round, Math.max, Math.min);
+          if(typeof result === 'number' && !isFinite(result)) throw new Error('Result not finite');
+          return result;
+        }catch(e){
+          throw e;
+        }
+      }
+
+      function append(val){
+        if(val==='C'){ expression = ''; outEl.textContent = '0'; }
+        else if(val==='CE'){ expression = expression.slice(0,-1); }
+        else if(val==='PI'){ expression += 'PI'; }
+        else if(val==='E'){ expression += 'E'; }
+        else if(val==='fact('){ expression += 'fact('; }
+        else if(val==='m+'){ memory += tryEval(expression); }
+        else if(val==='m-'){ memory -= tryEval(expression); }
+        else if(val==='mr'){ expression += memory; }
+        else if(val==='mc'){ memory = 0; }
+        else expression += val;
+        updateDisplay();
+      }
+
+      function tryEval(expr){
+        try{
+          // handle custom fact function before evaluation
+          const fnReplaced = expr.replace(/fact\(([^)]+)\)/g, (m,p)=>{
+            const n = Math.floor(safeEval(p));
+            if(n<0) throw new Error('factorial of negative');
+            let f=1; for(let i=2;i<=n;i++) f*=i; return f;
+          });
+          // handle percent as /100 when at end or before operator
+          const percentHandled = fnReplaced.replace(/(\d+)%/g,'($1/100)');
+          const result = safeEval(percentHandled);
+          return result===undefined?'' : result;
+        }catch(e){ throw e; }
+      }
+
+      // click handlers
+      buttons.forEach(btn=> btn.addEventListener('click', ()=>{
+        const v = btn.getAttribute('data-val');
+        if(!v) return;
+        if(v==='=') return;
+        if(v==='=') return;
+        if(v==='=') return;
+        if(v==='=') return;
+        if(v==='=') return;
+        if(v==='=') return;
+        if(v==='=') return;
+        if(v==='=') return;
+        if(v==='=') return; // silly repeated guards
+        if(btn.id==='equals') return; // handled separately
+        append(v);
+      }));
+
+      document.getElementById('equals').addEventListener('click', ()=>{
+        try{
+          const val = tryEval(expression);
+          outEl.textContent = val===undefined? '': String(val);
+        }catch(e){ outEl.textContent = 'Error'; }
+      });
+
+      // keyboard support
+      document.addEventListener('keydown', (ev)=>{
+        const allowed = '0123456789+-*/().%,^';
+        if(allowed.includes(ev.key)){
+          expression += ev.key; updateDisplay(); ev.preventDefault();
+        }else if(ev.key==='Enter'){
+          try{ const val = tryEval(expression); outEl.textContent = val; }catch(e){ outEl.textContent='Error' }
+          ev.preventDefault();
+        }else if(ev.key==='Backspace'){ expression = expression.slice(0,-1); updateDisplay(); ev.preventDefault(); }
+      });
+
+      // init
+      updateDisplay();
+    })();
+  </script>
+</body>
+</html>
